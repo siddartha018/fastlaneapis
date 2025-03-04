@@ -85,13 +85,13 @@ app.post('/api/ask', async (req, res) => {
 
 // Start the server
 
-app.use(
-    cors({
-      origin: 'http://localhost:3000', // Allow requests from this origin
-      methods: ['GET', 'POST'], // Allow specific HTTP methods
-      credentials: true, // Allow cookies and credentials
-    })
-  );
+// app.use(
+//     cors({
+//       origin: 'http://localhost:3000', // Allow requests from this origin
+//       methods: ['GET', 'POST'], // Allow specific HTTP methods
+//       credentials: true, // Allow cookies and credentials
+//     })
+//   );
 
 const topics = [
   {
@@ -429,3 +429,7 @@ app.get('/api/topics/:id', (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
+
+
+// Export for Vercel
+module.exports = app;
