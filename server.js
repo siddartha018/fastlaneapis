@@ -83,15 +83,6 @@ app.post('/api/ask', async (req, res) => {
 });
 
 
-// Start the server
-
-// app.use(
-//     cors({
-//       origin: 'http://localhost:3000', // Allow requests from this origin
-//       methods: ['GET', 'POST'], // Allow specific HTTP methods
-//       credentials: true, // Allow cookies and credentials
-//     })
-//   );
 
 const topics = [
   {
@@ -411,10 +402,15 @@ const topics = [
   },
 ];
 
+app.get("/", (req, res) => {
+  res.send("Fastlane apis");
+});
+
+
 // API Routes
 app.get('/api/topics', (req, res) => {
   res.json(topics);
-});
+})
 
 app.get('/api/topics/:id', (req, res) => {
   const { id } = req.params;

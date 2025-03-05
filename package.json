@@ -4,9 +4,9 @@
   "main": "server.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-  "build": "echo \"No build step needed\"",
-    "start": "node server.js",
-    "dev": "node server.js"
+  
+    "start": "node server"
+
   },
   "keywords": [],
   "author": "",
