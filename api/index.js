@@ -54,8 +54,20 @@ app.post('/api/ask', async (req, res) => {
 
     // Query the LLM
     const response = await chain.call({
-      query: `Tell me about ${subtopic} in ${topic} clearly and with some codes also`,
+      query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
+      Include code examples where necessary in c only. Return the response in the following format:
+      
+      <text>
+      [Your Explanation]
+      </text>
+      
+      <code>
+      [Code Snippets]
+      </code>
+      
+      Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
     });
+    
 
     res.json({ response: response.text });
   } catch (error) {
@@ -63,6 +75,137 @@ app.post('/api/ask', async (req, res) => {
     res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
   }
 });
+
+app.post('/api1/ask', async (req, res) => {
+  const { topic, subtopic } = req.body;
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  try {
+    const vectorStore = await AstraDBVectorStore.fromExistingIndex(embeddings, astraConfig);
+    const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+
+    let responseText = '';
+    let currentBlock = { type: 'text', content: '' };
+    let blocks = [];
+
+    await chain.call(
+      { query: `Tell me about ${subtopic} in ${topic} clearly and with some codes also` },
+      {
+        callbacks: [
+          {
+            handleLLMNewToken(token) {
+              responseText += token;
+
+              if (token.startsWith('```')) {
+                // Toggle between text and code blocks
+                if (currentBlock.type === 'text') {
+                  // Push previous text block
+                  if (currentBlock.content.trim()) blocks.push(currentBlock);
+                  currentBlock = { type: 'code', content: '' };
+                } else {
+                  // Push completed code block
+                  blocks.push(currentBlock);
+                  currentBlock = { type: 'text', content: '' };
+                }
+              } else {
+                currentBlock.content += token;
+              }
+
+              // Stream JSON object
+              res.write(`data: ${JSON.stringify({ token, blocks })}\n\n`);
+            },
+            handleLLMEnd() {
+              // Push final block
+              if (currentBlock.content.trim()) blocks.push(currentBlock);
+
+              res.write(`data: ${JSON.stringify({ done: true, blocks })}\n\n`);
+              res.end();
+            },
+            handleLLMError(error) {
+              console.error("LLM Error:", error);
+              res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+              res.end();
+            },
+          },
+        ],
+      }
+    );
+  } catch (error) {
+    console.error('Error querying LLM:', error);
+    res.write(`data: ${JSON.stringify({ error: 'Failed to query LLM' })}\n\n`);
+    res.end();
+  }
+});
+
+app.post('/api2/ask', async (req, res) => {
+  const { topic, subtopic } = req.body;
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  try {
+    const vectorStore = await AstraDBVectorStore.fromExistingIndex(embeddings, astraConfig);
+    const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+
+    let responseText = '';
+    let currentBlock = { type: 'text', content: '' };
+    let blocks = [];
+
+    await chain.call(
+      { query: `Tell me about ${subtopic} in ${topic} clearly and with some codes also` },
+      {
+        callbacks: [
+          {
+            handleLLMNewToken(token) {
+              responseText += token;
+
+              if (token.startsWith('```')) {
+                // Toggle between text and code blocks
+                if (currentBlock.type === 'text') {
+                  // Push previous text block
+                  if (currentBlock.content.trim()) blocks.push(currentBlock);
+                  currentBlock = { type: 'code', content: '' };
+                } else {
+                  // Push completed code block
+                  blocks.push(currentBlock);
+                  currentBlock = { type: 'text', content: '' };
+                }
+              } else {
+                currentBlock.content += token;
+              }
+
+              // Stream JSON object
+              res.write(`data: ${JSON.stringify({ token, blocks })}\n\n`);
+            },
+            handleLLMEnd() {
+              // Push final block
+              if (currentBlock.content.trim()) blocks.push(currentBlock);
+
+              res.write(`data: ${JSON.stringify({ done: true, blocks })}\n\n`);
+              res.end();
+            },
+            handleLLMError(error) {
+              console.error("LLM Error:", error);
+              res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+              res.end();
+            },
+          },
+        ],
+      }
+    );
+  } catch (error) {
+    console.error('Error querying LLM:', error);
+    res.write(`data: ${JSON.stringify({ error: 'Failed to query LLM' })}\n\n`);
+    res.end();
+  }
+});
+
+
+
 
 const topics = [
     {
