@@ -1,23 +1,102 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
-const { PDFLoader } = require('@langchain/community/document_loaders/fs/pdf');
-const { ChatGroq } = require('@langchain/groq');
-const { OpenAIEmbeddings } = require('@langchain/openai');
-const { AstraDBVectorStore } = require('@langchain/community/vectorstores/astradb');
-const { RetrievalQAChain } = require('langchain/chains');
+import dotenv from "dotenv";
+import express from 'express';
+import cors from 'cors';
+import { PDFLoader } from '@langchain/community/document_loaders/fs/pdf';
+import { ChatGroq } from '@langchain/groq';
+import { OpenAIEmbeddings } from '@langchain/openai';
+import { AstraDBVectorStore } from '@langchain/community/vectorstores/astradb';
+import { RetrievalQAChain } from 'langchain/chains';
 
 const app = express();
-const PORT = 5000;
 
+dotenv.config();
 // Middleware
 app.use(cors());
 app.use(express.json());
 
 // Initialize Groq LLM
+// const groq = new ChatGroq({
+//   apiKey: process.env.GROQ_API_KEY,
+//   temperature: 0, // Optional: Set temperature for deterministic responses
+// });
+
+// // Initialize OpenAI Embeddings
+// const embeddings = new OpenAIEmbeddings({
+//   openAIApiKey: process.env.OPENAI_API_KEY,
+// });
+
+// // Initialize Astra DB Vector Store
+// const astraConfig = {
+//   token: process.env.ASTRA_DB_APPLICATION_TOKEN,
+//   endpoint: process.env.ASTRA_DB_ENDPOINT, // Ensure this is correct
+//   collection: process.env.ASTRA_DB_COLLECTION || 'langchain_test',
+//   collectionOptions: {
+//     vector: {
+//       dimension: 1536, // OpenAI embeddings dimension
+//       metric: 'cosine',
+//     },
+//   },
+// };
+
+
+// // let vectorStore = null;
+
+// // app.get('/initialize-vector-store', async (req, res) => {
+// //   try {
+// //     if (!vectorStore) {
+// //       vectorStore = new AstraDBVectorStore(embeddings, astraConfig);
+// //       await vectorStore.initialize(); // Adjust method name as per library
+// //     }
+// //     res.json({ success: true, message: 'Vector store initialized' });
+// //   } catch (error) {
+// //     res.status(500).json({ success: false, error: error.message });
+// //   }
+// // });
+// // Load and process PDF documents
+// async function loadDocuments() {
+//   const loader = new PDFLoader('chap/Chapter_8_Wrapping Up.pdf', {
+//     splitPages: true, // Split the PDF into individual pages
+//   });
+//   const docs = await loader.load();
+
+//   // Create a vector store from the documents
+//   vectorStore = await AstraDBVectorStore.fromDocuments(docs, embeddings, astraConfig);
+//   console.log('Documents loaded and indexed in Astra DB.');
+// }
+
+// // Train the LLM on the documents
+// loadDocuments().then(() => {
+//   console.log('Documents loaded and vector store created.');
+// });
+
+// // API to get info from the LLM
+// app.post('/api/ask', async (req, res) => {
+//   const { topic, subtopic } = req.body;
+
+//   if (!vectorStore) {
+//     return res.status(500).json({ error: 'Vector store not initialized' });
+//   }
+
+//   try {
+//     // Create a retrieval chain
+//     const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+
+//     // Query the LLM
+//     const response = await chain.call({
+//       query: `Tell me about ${subtopic} in ${topic} clearly and with some codes also`,
+//     });
+
+//     res.json({ response: response.text });
+//   } catch (error) {
+//     console.error('Error querying LLM:', error);
+//     res.status(500).json({ error: 'Failed to query LLM' });
+//   }
+// });
+
+
 const groq = new ChatGroq({
   apiKey: process.env.GROQ_API_KEY,
-  temperature: 0, // Optional: Set temperature for deterministic responses
+  temperature: 0,
 });
 
 // Initialize OpenAI Embeddings
@@ -28,62 +107,53 @@ const embeddings = new OpenAIEmbeddings({
 // Initialize Astra DB Vector Store
 const astraConfig = {
   token: process.env.ASTRA_DB_APPLICATION_TOKEN,
-  endpoint: process.env.ASTRA_DB_ENDPOINT, // Ensure this is correct
+  endpoint: process.env.ASTRA_DB_ENDPOINT,
   collection: process.env.ASTRA_DB_COLLECTION || 'langchain_test',
   collectionOptions: {
     vector: {
-      dimension: 1536, // OpenAI embeddings dimension
+      dimension: 1536,
       metric: 'cosine',
     },
   },
 };
 
-let vectorStore;
-
-// Load and process PDF documents
-async function loadDocuments() {
-  const loader = new PDFLoader('stacks.pdf', {
-    splitPages: true, // Split the PDF into individual pages
-  });
-
-  const docs = await loader.load();
-
-  // Create a vector store from the documents
-  vectorStore = await AstraDBVectorStore.fromDocuments(docs, embeddings, astraConfig);
-  console.log('Documents loaded and indexed in Astra DB.');
-}
-
-// Train the LLM on the documents
-loadDocuments().then(() => {
-  console.log('Documents loaded and vector store created.');
-});
-
 // API to get info from the LLM
 app.post('/api/ask', async (req, res) => {
-  const { topic,subtopic } = req.body;
-
-  if (!vectorStore) {
-    return res.status(500).json({ error: 'Vector store not initialized' });
-  }
+  const { topic, subtopic } = req.body;
 
   try {
+    // Initialize vector store for each request
+    const vectorStore = await AstraDBVectorStore.fromExistingIndex(
+      embeddings,
+      astraConfig
+    );
+
     // Create a retrieval chain
     const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
 
     // Query the LLM
     const response = await chain.call({
-      query: `Tell me about ${subtopic} in ${topic} clearly and with some codes also`,
+      query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
+      Include code examples where necessary in c only. Return the response in the following format:
+      
+      <text>
+      [Your Explanation]
+      </text>
+      
+      <code>
+      [Code Snippets]
+      </code>
+      
+      Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
     });
+    
 
     res.json({ response: response.text });
   } catch (error) {
     console.error('Error querying LLM:', error);
-    res.status(500).json({ error: 'Failed to query LLM' });
+    res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
   }
 });
-
-
-
 const topics = [
   {
     id: 1,
@@ -401,16 +471,255 @@ const topics = [
     ],
   },
 ];
+const topics2=[
+  {
+    name: "Introduction to Machine Learning",
+    isPremium: false,
+    subtopics: [
+      {
+        name: "Fundamentals of ML",
+        info: "Basic concepts and real-world applications of Machine Learning",
+        subSubtopics: [
+          { name: "What is ML?", info: "Definition, history, and real-world applications" },
+          { name: "Types of ML", info: "Supervised, Unsupervised, and Reinforcement Learning" },
+          { name: "ML Workflow", info: "Data collection, preprocessing, model training, and evaluation" },
+        ],
+      },
+      {
+        name: "Mathematical Foundations",
+        info: "Essential math concepts for understanding ML",
+        subSubtopics: [
+          { name: "Linear Algebra", info: "Vectors, matrices, and transformations" },
+          { name: "Probability & Statistics", info: "Basic probability, distributions, and hypothesis testing" },
+          { name: "Optimization", info: "Gradient Descent and Cost Functions" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Supervised Machine Learning",
+    isPremium: false,
+    subtopics: [
+      {
+        name: "Regression Models",
+        info: "Predicting continuous values using ML algorithms",
+        subSubtopics: [
+          { name: "Linear Regression", info: "Simple and multiple linear regression" },
+          { name: "Polynomial Regression", info: "Extending regression with polynomial features" },
+          { name: "Regularization", info: "Ridge and Lasso regression for preventing overfitting" },
+        ],
+      },
+      {
+        name: "Classification Models",
+        info: "Categorizing data using various ML techniques",
+        subSubtopics: [
+          { name: "Logistic Regression", info: "Binary classification using logistic function" },
+          { name: "Decision Trees", info: "Tree-based models for decision-making" },
+          { name: "Support Vector Machines", info: "Hyperplane-based classification" },
+        ],
+      },
+      {
+        name: "Neural Networks",
+        info: "Deep learning techniques for supervised learning",
+        subSubtopics: [
+          { name: "Perceptron", info: "The fundamental unit of neural networks" },
+          { name: "Backpropagation", info: "Training deep networks using gradient descent" },
+          { name: "CNNs & RNNs", info: "Introduction to convolutional and recurrent networks" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Unsupervised Machine Learning",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Clustering Algorithms",
+        info: "Grouping data without labeled outputs",
+        subSubtopics: [
+          { name: "K-Means Clustering", info: "Partitioning data into K clusters" },
+          { name: "Hierarchical Clustering", info: "Building nested cluster structures" },
+          { name: "DBSCAN", info: "Density-based clustering for complex shapes" },
+        ],
+      },
+      {
+        name: "Dimensionality Reduction",
+        info: "Reducing the number of features in datasets",
+        subSubtopics: [
+          { name: "Principal Component Analysis (PCA)", info: "Transforming data into fewer dimensions" },
+          { name: "t-SNE", info: "Visualizing high-dimensional data" },
+          { name: "Autoencoders", info: "Using neural networks for feature extraction" },
+        ],
+      },
+      {
+        name: "Anomaly Detection",
+        info: "Identifying outliers and unusual patterns in data",
+        subSubtopics: [
+          { name: "Isolation Forest", info: "Tree-based anomaly detection method" },
+          { name: "One-Class SVM", info: "Detecting outliers with support vector machines" },
+          { name: "Autoencoder-based Detection", info: "Using deep learning to detect anomalies" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "JavaScript",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Fundamentals",
+        info: "Core concepts of JavaScript programming language",
+        subSubtopics: [
+          { name: "Variables", info: "Learn about var, let, and const in JavaScript" },
+          { name: "Data Types", info: "Understand primitive and reference types" },
+          { name: "Functions", info: "Different ways to define and use functions" },
+        ],
+      },
+      {
+        name: "Advanced Concepts",
+        info: "Deeper JavaScript knowledge for experienced developers",
+        subSubtopics: [
+          { name: "Closures", info: "Understanding lexical scope and closures" },
+          { name: "Prototypes", info: "JavaScript's prototype-based inheritance" },
+          { name: "Async/Await", info: "Modern asynchronous programming patterns" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "React",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Components",
+        info: "Building blocks of React applications",
+        subSubtopics: [
+          { name: "Functional Components", info: "Modern way to write React components" },
+          { name: "Class Components", info: "Traditional component pattern in React" },
+          { name: "Props & State", info: "Managing data flow in React applications" },
+        ],
+      },
+      {
+        name: "Hooks",
+        info: "Functions that let you use React features in functional components",
+        subSubtopics: [
+          { name: "useState", info: "Managing local state in functional components" },
+          { name: "useEffect", info: "Side effects in functional components" },
+          { name: "useContext", info: "Consuming context in functional components" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Node.js",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Core Modules",
+        info: "Built-in modules in Node.js",
+        subSubtopics: [
+          { name: "File System", info: "Working with files and directories" },
+          { name: "HTTP", info: "Creating web servers and making HTTP requests" },
+          { name: "Events", info: "Event-driven architecture in Node.js" },
+        ],
+      },
+      {
+        name: "Express",
+        info: "Fast, unopinionated, minimalist web framework for Node.js",
+        subSubtopics: [
+          { name: "Routing", info: "Defining routes in Express applications" },
+          { name: "Middleware", info: "Understanding Express middleware" },
+          { name: "Error Handling", info: "Managing errors in Express applications" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Python",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Basics",
+        info: "Fundamental concepts of Python programming",
+        subSubtopics: [
+          { name: "Syntax", info: "Basic syntax and structure of Python code" },
+          { name: "Data Structures", info: "Lists, tuples, dictionaries, and sets" },
+          { name: "Control Flow", info: "Conditionals and loops in Python" },
+        ],
+      },
+      {
+        name: "Advanced Python",
+        info: "More complex Python concepts and techniques",
+        subSubtopics: [
+          { name: "Decorators", info: "Understanding and creating Python decorators" },
+          { name: "Generators", info: "Working with Python generators and yield" },
+          { name: "Context Managers", info: "Using with statements and creating context managers" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Machine Learning",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Supervised Learning",
+        info: "Learning from labeled training data",
+        subSubtopics: [
+          { name: "Regression", info: "Predicting continuous values" },
+          { name: "Classification", info: "Categorizing data into classes" },
+          { name: "Evaluation Metrics", info: "Measuring model performance" },
+        ],
+      },
+      {
+        name: "Unsupervised Learning",
+        info: "Finding patterns in unlabeled data",
+        subSubtopics: [
+          { name: "Clustering", info: "Grouping similar data points" },
+          { name: "Dimensionality Reduction", info: "Reducing features while preserving information" },
+          { name: "Anomaly Detection", info: "Identifying outliers in data" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Web Security",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Common Vulnerabilities",
+        info: "Understanding and preventing security issues",
+        subSubtopics: [
+          { name: "XSS", info: "Cross-site scripting attacks and prevention" },
+          { name: "CSRF", info: "Cross-site request forgery protection" },
+          { name: "SQL Injection", info: "Preventing database injection attacks" },
+        ],
+      },
+      {
+        name: "Authentication",
+        info: "Secure user authentication methods",
+        subSubtopics: [
+          { name: "JWT", info: "JSON Web Tokens for stateless authentication" },
+          { name: "OAuth", info: "Open standard for access delegation" },
+          { name: "2FA", info: "Two-factor authentication implementation" },
+        ],
+      },
+    ],
+  },
+]
 
 app.get("/", (req, res) => {
   res.send("Fastlane apis");
 });
 
-
 // API Routes
 app.get('/api/topics', (req, res) => {
   res.json(topics);
-})
+});
+app.get('/api/topics2', (req, res) => {
+  res.json(topics);
+});
+
 
 app.get('/api/topics/:id', (req, res) => {
   const { id } = req.params;
@@ -421,11 +730,12 @@ app.get('/api/topics/:id', (req, res) => {
   res.json(topic);
 });
 
-// Start the server
-app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
+
+
+// Do not call app.listen when deploying as a serverless function
+// Instead, simply export the app so Vercel can handle the serverless routing.
+// module.exports = app;
+
+app.listen(5000, () => {
+  console.log('Server is running on port 5000');
 });
-
-
-// Export for Vercel
-module.exports = app;

@@ -1,17 +1,18 @@
 {
   "name": "apis",
   "version": "1.0.0",
-  "main": "server.js",
+  "main": "api/index.js",
+"type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-  
-    "start": "node server"
-
+    "dev": "vercel dev",
+    "start": "vercel dev",
+    "deploy": "vercel deploy --prod",
+    "build": "echo \"No build step needed\""
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Serverless API with Vercel",
   "dependencies": {
     "@datastax/astra-db-ts": "^1.5.0",
     "@langchain/community": "^0.3.34",
@@ -20,11 +21,17 @@
     "@langchain/openai": "^0.4.4",
     "axios": "^1.8.1",
     "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "groq": "^3.78.0",
     "langchain": "^0.3.19",
     "node-fetch": "^3.3.2",
-    "p-limit": "^6.2.0",
-    "pdf-parse": "^1.1.1"
+    "p-limit": "^6.2.0"
+  },
+  "devDependencies": {
+    "vercel": "^32.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   }
 }
