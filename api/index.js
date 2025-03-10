@@ -15,66 +15,131 @@ app.use(cors());
 app.use(express.json());
 
 // Initialize Groq LLM
-const groq = new ChatGroq({
-  apiKey: process.env.GROQ_API_KEY,
-  temperature: 0,
-});
+// const groq = new ChatGroq({
+//   apiKey: process.env.GROQ_API_KEY,
+//   temperature: 0,
+// });
 
-// Initialize OpenAI Embeddings
-const embeddings = new OpenAIEmbeddings({
-  openAIApiKey: process.env.OPENAI_API_KEY,
-});
+// // Initialize OpenAI Embeddings
+// const embeddings = new OpenAIEmbeddings({
+//   openAIApiKey: process.env.OPENAI_API_KEY,
+// });
 
-// Initialize Astra DB Vector Store
-const astraConfig = {
-  token: process.env.ASTRA_DB_APPLICATION_TOKEN,
-  endpoint: process.env.ASTRA_DB_ENDPOINT,
-  collection: process.env.ASTRA_DB_COLLECTION || 'langchain_test',
-  collectionOptions: {
-    vector: {
-      dimension: 1536,
-      metric: 'cosine',
-    },
-  },
-};
+// // Initialize Astra DB Vector Store
+// const astraConfig = {
+//   token: process.env.ASTRA_DB_APPLICATION_TOKEN,
+//   endpoint: process.env.ASTRA_DB_ENDPOINT,
+//   collection: process.env.ASTRA_DB_COLLECTION || 'coll1',
+//   collectionOptions: {
+//     vector: {
+//       dimension: 1536,
+//       metric: 'cosine',
+//     },
+//   },
+// };
 
-// API to get info from the LLM
-app.post('/api/ask', async (req, res) => {
-  const { topic, subtopic } = req.body;
+// let vectorStore = null;
 
-  try {
-    // Initialize vector store for each request
-    const vectorStore = await AstraDBVectorStore.fromExistingIndex(
-      embeddings,
-      astraConfig
-    );
+// const initializeVectorStore = async () => {
+//   if (!vectorStore) {
+//     try {
+//       console.log("Initializing vector store with config:", astraConfig);
+//       vectorStore = new AstraDBVectorStore(embeddings, astraConfig);
+//       // Note: Check if initialize() is required; it might be called automatically by the constructor
+//       await vectorStore.initialize(); // Hypothetical method; replace with actual method if different
+//       console.log("Vector store initialized successfully:", vectorStore);
+//     } catch (error) {
+//       console.error("Vector store initialization failed:", error);
+//       vectorStore = null;
+//       throw error;
+//     }
+//   }
+// };
 
-    // Create a retrieval chain
-    const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+// // Initialize vector store on server start
+// (async () => {
+//   try {
+//     await initializeVectorStore();
+//   } catch (error) {
+//     console.error("Failed to initialize vector store on server start:", error);
+//   }
+// })();
 
-    // Query the LLM
-    const response = await chain.call({
-      query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
-      Include code examples where necessary in c only. Return the response in the following format:
+// // Endpoint to handle subtopic queries
+// app.post('/query', async (req, res) => {
+//   const { subtopic, topic } = req.body;
+
+//   if (!subtopic || !topic) {
+//     return res.status(400).json({ success: false, error: "Subtopic and topic are required" });
+//   }
+
+//   try {
+//     if (!vectorStore) {
+//       return res.status(500).json({ success: false, error: "Vector store is not initialized" });
+//     }
+
+//     console.log("Making API call for subtopic:", subtopic, "in topic:", topic);
+//     const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+//     const response = await chain.call({
+//       query: `Explain ${subtopic} in ${topic} with clear and concise text and code examples. Follow these guidelines:
+//         1. Start with a brief introduction to ${subtopic}.
+//         2. Provide a detailed explanation of ${subtopic}, breaking it into logical sections if necessary.
+//         3. Include relevant code examples to illustrate concepts.
+//         4. Clearly separate text and code blocks.
+//         5. For each code block:
+//            - Specify the programming language as C using triple backticks (e.g., \`\`\`c).
+//            - Ensure the code is properly formatted and indented according to C programming rules.
+//            - Add newlines after characters like ;, }, ), or > to improve readability.
+//         6. End with a summary or key takeaways about ${subtopic}.`,
+//     });
+//     console.log("API response received:", response);
+
+//     res.json({ success: true, text: response.text });
+//   } catch (error) {
+//     console.error("Error in /query endpoint:", error);
+//     res.status(500).json({ success: false, error: error.message || "Failed to fetch response" });
+//   }
+// });
+
+// // app.listen(5000, () => console.log('Server running on port 5000'));
+
+// // API to get info from the LLM
+// app.post('/api/ask', async (req, res) => {
+//   const { topic, subtopic } = req.body;
+
+//   try {
+//     // Initialize vector store for each request
+//     const vectorStore = await AstraDBVectorStore.fromExistingIndex(
+//       embeddings,
+//       astraConfig
+//     );
+
+//     // Create a retrieval chain
+//     const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+
+//     // Query the LLM
+//     const response = await chain.call({
+//       query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
+//       Include code examples where necessary in c only. Return the response in the following format:
       
-      <text>
-      [Your Explanation]
-      </text>
+//       <text>
+//       [Your Explanation]
+//       </text>
       
-      <code>
-      [Code Snippets]
-      </code>
+//       <code>
+//       [Code Snippets]
+//       </code>
       
-      Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
-    });
+//       Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
+//     });
     
 
-    res.json({ response: response.text });
-  } catch (error) {
-    console.error('Error querying LLM:', error);
-    res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
-  }
-});
+//     res.json({ response: response.text });
+//   } catch (error) {
+//     console.error('Error querying LLM:', error);
+//     res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
+//   }
+// });
 
 app.post('/api1/ask', async (req, res) => {
   const { topic, subtopic } = req.body;
@@ -211,6 +276,7 @@ const topics = [
     {
       id: 1,
       name: 'Data Structures',
+      isPremium: false,
       subtopics: [
         {
           id: 1,
@@ -247,6 +313,7 @@ const topics = [
     {
       id: 2,
       name: 'Algorithms',
+      isPremium: true,
       subtopics: [
         {
           id: 1,
@@ -278,6 +345,7 @@ const topics = [
     {
       id: 3,
       name: 'Machine Learning',
+      isPremium: false,
       subtopics: [
         {
           id: 1,
@@ -309,6 +377,7 @@ const topics = [
     {
       id: 4,
       name: 'Web Development',
+      isPremium: true,
       subtopics: [
         {
           id: 1,
@@ -340,6 +409,7 @@ const topics = [
     {
       id: 5,
       name: 'Databases',
+      isPremium: false,
       subtopics: [
         {
           id: 1,
@@ -371,6 +441,7 @@ const topics = [
     {
       id: 6,
       name: 'Cloud Computing',
+      isPremium: false,
       subtopics: [
         {
           id: 1,
@@ -402,6 +473,7 @@ const topics = [
     {
       id: 7,
       name: 'Mobile Development',
+      isPremium: true,
       subtopics: [
         {
           id: 1,
@@ -433,6 +505,7 @@ const topics = [
     {
       id: 8,
       name: 'Software Testing',
+      isPremium: false,
       subtopics: [
         {
           id: 1,
@@ -464,6 +537,7 @@ const topics = [
     {
       id: 9,
       name: 'System Design',
+      isPremium: true,
       subtopics: [
         {
           id: 1,
@@ -495,6 +569,7 @@ const topics = [
     {
       id: 10,
       name: 'DevOps',
+      isPremium: true,
       subtopics: [
         {
           id: 1,
@@ -525,6 +600,449 @@ const topics = [
     },
   ];
 
+const topics1 = [
+    {
+      id: 1,
+      name: "Introduction",
+      topics: [
+        {
+          id: 1,
+          name: "Why Machine Learning?",
+          subtopics: [],
+        },
+        {
+          id: 2,
+          name: "Problems Machine Learning Can Solve",
+          subtopics: [],
+        },
+        {
+          id: 3,
+          name: "Knowing Your Task and Knowing Your Data",
+          subtopics: [],
+        },
+        {
+          id: 4,
+          name: "Why Python?",
+          subtopics: [],
+        },
+        {
+          id: 5,
+          name: "scikit-learn",
+          subtopics: [
+            { id: 1, name: "Installing scikit-learn" },
+          ],
+        },
+        {
+          id: 6,
+          name: "Essential Libraries and Tools",
+          subtopics: [
+            { id: 1, name: "Jupyter Notebook" },
+            { id: 2, name: "NumPy" },
+            { id: 3, name: "SciPy" },
+            { id: 4, name: "matplotlib" },
+            { id: 5, name: "pandas" },
+            { id: 6, name: "mglearn" },
+          ],
+        },
+        {
+          id: 7,
+          name: "Python 2 Versus Python 3",
+          subtopics: [],
+        },
+        {
+          id: 8,
+          name: "Versions Used in This Book",
+          subtopics: [],
+        },
+        {
+          id: 9,
+          name: "A First Application: Classifying Iris Species",
+          subtopics: [
+            { id: 1, name: "Meet the Data" },
+            { id: 2, name: "Measuring Success: Training and Testing Data" },
+            { id: 3, name: "First Things First: Look at Your Data" },
+            { id: 4, name: "Building Your First Model: k-Nearest Neighbors" },
+            { id: 5, name: "Making Predictions" },
+            { id: 6, name: "Evaluating the Model" },
+          ],
+        },
+        {
+          id: 10,
+          name: "Summary and Outlook",
+          subtopics: [],
+        },
+      ],
+    },
+    {
+      id: 2,
+      name: "Supervised Learning",
+      topics: [
+        {
+          id: 1,
+          name: "Classification and Regression",
+          subtopics: [],
+        },
+        {
+          id: 2,
+          name: "Generalization, Overfitting, and Underfitting",
+          subtopics: [],
+        },
+        {
+          id: 3,
+          name: "Relation of Model Complexity to Dataset Size",
+          subtopics: [],
+        },
+        {
+          id: 4,
+          name: "Supervised Machine Learning Algorithms",
+          subtopics: [],
+        },
+        {
+          id: 5,
+          name: "Some Sample Datasets",
+          subtopics: [],
+        },
+        {
+          id: 6,
+          name: "k-Nearest Neighbors",
+          subtopics: [],
+        },
+        {
+          id: 7,
+          name: "Linear Models",
+          subtopics: [],
+        },
+        {
+          id: 8,
+          name: "Naive Bayes Classifiers",
+          subtopics: [],
+        },
+        {
+          id: 9,
+          name: "Decision Trees",
+          subtopics: [],
+        },
+        {
+          id: 10,
+          name: "Ensembles of Decision Trees",
+          subtopics: [],
+        },
+        {
+          id: 11,
+          name: "Kernelized Support Vector Machines",
+          subtopics: [],
+        },
+        {
+          id: 12,
+          name: "Neural Networks (Deep Learning)",
+          subtopics: [],
+        },
+        {
+          id: 13,
+          name: "Uncertainty Estimates from Classifiers",
+          subtopics: [
+            { id: 1, name: "The Decision Function" },
+            { id: 2, name: "Predicting Probabilities" },
+            { id: 3, name: "Uncertainty in Multiclass Classification" },
+          ],
+        },
+        {
+          id: 14,
+          name: "Summary and Outlook",
+          subtopics: [],
+        },
+      ],
+    },
+    {
+      id: 3,
+      name: "Unsupervised Learning and Preprocessing",
+      topics: [
+        {
+          id: 1,
+          name: "Types of Unsupervised Learning",
+          subtopics: [],
+        },
+        {
+          id: 2,
+          name: "Challenges in Unsupervised Learning",
+          subtopics: [],
+        },
+        {
+          id: 3,
+          name: "Preprocessing and Scaling",
+          subtopics: [
+            { id: 1, name: "Different Kinds of Preprocessing" },
+            { id: 2, name: "Applying Data Transformations" },
+            { id: 3, name: "Scaling Training and Test Data the Same Way" },
+            { id: 4, name: "The Effect of Preprocessing on Supervised Learning" },
+          ],
+        },
+        {
+          id: 4,
+          name: "Dimensionality Reduction, Feature Extraction, and Manifold Learning",
+          subtopics: [
+            { id: 1, name: "Principal Component Analysis (PCA)" },
+            { id: 2, name: "Non-Negative Matrix Factorization (NMF)" },
+            { id: 3, name: "Manifold Learning with t-SNE" },
+          ],
+        },
+        {
+          id: 5,
+          name: "Clustering",
+          subtopics: [
+            { id: 1, name: "k-Means Clustering" },
+            { id: 2, name: "Agglomerative Clustering" },
+            { id: 3, name: "DBSCAN" },
+            { id: 4, name: "Comparing and Evaluating Clustering Algorithms" },
+            { id: 5, name: "Summary of Clustering Methods" },
+          ],
+        },
+        {
+          id: 6,
+          name: "Summary and Outlook",
+          subtopics: [],
+        },
+      ],
+    },
+  ];
+  
+const topics2=[
+  {
+    name: "Introduction to Machine Learning",
+    isPremium: false,
+    subtopics: [
+      {
+        name: "Fundamentals of ML",
+        info: "Basic concepts and real-world applications of Machine Learning",
+        subSubtopics: [
+          { name: "What is ML?", info: "Definition, history, and real-world applications" },
+          { name: "Types of ML", info: "Supervised, Unsupervised, and Reinforcement Learning" },
+          { name: "ML Workflow", info: "Data collection, preprocessing, model training, and evaluation" },
+        ],
+      },
+      {
+        name: "Mathematical Foundations",
+        info: "Essential math concepts for understanding ML",
+        subSubtopics: [
+          { name: "Linear Algebra", info: "Vectors, matrices, and transformations" },
+          { name: "Probability & Statistics", info: "Basic probability, distributions, and hypothesis testing" },
+          { name: "Optimization", info: "Gradient Descent and Cost Functions" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Supervised Machine Learning",
+    isPremium: false,
+    subtopics: [
+      {
+        name: "Regression Models",
+        info: "Predicting continuous values using ML algorithms",
+        subSubtopics: [
+          { name: "Linear Regression", info: "Simple and multiple linear regression" },
+          { name: "Polynomial Regression", info: "Extending regression with polynomial features" },
+          { name: "Regularization", info: "Ridge and Lasso regression for preventing overfitting" },
+        ],
+      },
+      {
+        name: "Classification Models",
+        info: "Categorizing data using various ML techniques",
+        subSubtopics: [
+          { name: "Logistic Regression", info: "Binary classification using logistic function" },
+          { name: "Decision Trees", info: "Tree-based models for decision-making" },
+          { name: "Support Vector Machines", info: "Hyperplane-based classification" },
+        ],
+      },
+      {
+        name: "Neural Networks",
+        info: "Deep learning techniques for supervised learning",
+        subSubtopics: [
+          { name: "Perceptron", info: "The fundamental unit of neural networks" },
+          { name: "Backpropagation", info: "Training deep networks using gradient descent" },
+          { name: "CNNs & RNNs", info: "Introduction to convolutional and recurrent networks" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Unsupervised Machine Learning",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Clustering Algorithms",
+        info: "Grouping data without labeled outputs",
+        subSubtopics: [
+          { name: "K-Means Clustering", info: "Partitioning data into K clusters" },
+          { name: "Hierarchical Clustering", info: "Building nested cluster structures" },
+          { name: "DBSCAN", info: "Density-based clustering for complex shapes" },
+        ],
+      },
+      {
+        name: "Dimensionality Reduction",
+        info: "Reducing the number of features in datasets",
+        subSubtopics: [
+          { name: "Principal Component Analysis (PCA)", info: "Transforming data into fewer dimensions" },
+          { name: "t-SNE", info: "Visualizing high-dimensional data" },
+          { name: "Autoencoders", info: "Using neural networks for feature extraction" },
+        ],
+      },
+      {
+        name: "Anomaly Detection",
+        info: "Identifying outliers and unusual patterns in data",
+        subSubtopics: [
+          { name: "Isolation Forest", info: "Tree-based anomaly detection method" },
+          { name: "One-Class SVM", info: "Detecting outliers with support vector machines" },
+          { name: "Autoencoder-based Detection", info: "Using deep learning to detect anomalies" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "JavaScript",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Fundamentals",
+        info: "Core concepts of JavaScript programming language",
+        subSubtopics: [
+          { name: "Variables", info: "Learn about var, let, and const in JavaScript" },
+          { name: "Data Types", info: "Understand primitive and reference types" },
+          { name: "Functions", info: "Different ways to define and use functions" },
+        ],
+      },
+      {
+        name: "Advanced Concepts",
+        info: "Deeper JavaScript knowledge for experienced developers",
+        subSubtopics: [
+          { name: "Closures", info: "Understanding lexical scope and closures" },
+          { name: "Prototypes", info: "JavaScript's prototype-based inheritance" },
+          { name: "Async/Await", info: "Modern asynchronous programming patterns" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "React",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Components",
+        info: "Building blocks of React applications",
+        subSubtopics: [
+          { name: "Functional Components", info: "Modern way to write React components" },
+          { name: "Class Components", info: "Traditional component pattern in React" },
+          { name: "Props & State", info: "Managing data flow in React applications" },
+        ],
+      },
+      {
+        name: "Hooks",
+        info: "Functions that let you use React features in functional components",
+        subSubtopics: [
+          { name: "useState", info: "Managing local state in functional components" },
+          { name: "useEffect", info: "Side effects in functional components" },
+          { name: "useContext", info: "Consuming context in functional components" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Node.js",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Core Modules",
+        info: "Built-in modules in Node.js",
+        subSubtopics: [
+          { name: "File System", info: "Working with files and directories" },
+          { name: "HTTP", info: "Creating web servers and making HTTP requests" },
+          { name: "Events", info: "Event-driven architecture in Node.js" },
+        ],
+      },
+      {
+        name: "Express",
+        info: "Fast, unopinionated, minimalist web framework for Node.js",
+        subSubtopics: [
+          { name: "Routing", info: "Defining routes in Express applications" },
+          { name: "Middleware", info: "Understanding Express middleware" },
+          { name: "Error Handling", info: "Managing errors in Express applications" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Python",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Basics",
+        info: "Fundamental concepts of Python programming",
+        subSubtopics: [
+          { name: "Syntax", info: "Basic syntax and structure of Python code" },
+          { name: "Data Structures", info: "Lists, tuples, dictionaries, and sets" },
+          { name: "Control Flow", info: "Conditionals and loops in Python" },
+        ],
+      },
+      {
+        name: "Advanced Python",
+        info: "More complex Python concepts and techniques",
+        subSubtopics: [
+          { name: "Decorators", info: "Understanding and creating Python decorators" },
+          { name: "Generators", info: "Working with Python generators and yield" },
+          { name: "Context Managers", info: "Using with statements and creating context managers" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Machine Learning",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Supervised Learning",
+        info: "Learning from labeled training data",
+        subSubtopics: [
+          { name: "Regression", info: "Predicting continuous values" },
+          { name: "Classification", info: "Categorizing data into classes" },
+          { name: "Evaluation Metrics", info: "Measuring model performance" },
+        ],
+      },
+      {
+        name: "Unsupervised Learning",
+        info: "Finding patterns in unlabeled data",
+        subSubtopics: [
+          { name: "Clustering", info: "Grouping similar data points" },
+          { name: "Dimensionality Reduction", info: "Reducing features while preserving information" },
+          { name: "Anomaly Detection", info: "Identifying outliers in data" },
+        ],
+      },
+    ],
+  },
+  {
+    name: "Web Security",
+    isPremium: true,
+    subtopics: [
+      {
+        name: "Common Vulnerabilities",
+        info: "Understanding and preventing security issues",
+        subSubtopics: [
+          { name: "XSS", info: "Cross-site scripting attacks and prevention" },
+          { name: "CSRF", info: "Cross-site request forgery protection" },
+          { name: "SQL Injection", info: "Preventing database injection attacks" },
+        ],
+      },
+      {
+        name: "Authentication",
+        info: "Secure user authentication methods",
+        subSubtopics: [
+          { name: "JWT", info: "JSON Web Tokens for stateless authentication" },
+          { name: "OAuth", info: "Open standard for access delegation" },
+          { name: "2FA", info: "Two-factor authentication implementation" },
+        ],
+      },
+    ],
+  },
+]
+  
 // API Routes
 app.get('/', (req, res) => {
   res.json({ message: "Fastlane APIs" });
@@ -532,6 +1050,13 @@ app.get('/', (req, res) => {
 
 app.get('/api/topics', (req, res) => {
   res.json(topics);
+});
+app.get('/api/topics1', (req, res) => {
+  res.json(topics1);
+});
+
+app.get('/api/topics2', (req, res) => {
+  res.json(topics2);
 });
 
 app.get('/api/topics/:id', (req, res) => {
