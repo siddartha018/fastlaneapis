@@ -94,66 +94,66 @@ app.use(express.json());
 // });
 
 
-const groq = new ChatGroq({
-  apiKey: process.env.GROQ_API_KEY,
-  temperature: 0,
-});
+// const groq = new ChatGroq({
+//   apiKey: process.env.GROQ_API_KEY,
+//   temperature: 0,
+// });
 
-// Initialize OpenAI Embeddings
-const embeddings = new OpenAIEmbeddings({
-  openAIApiKey: process.env.OPENAI_API_KEY,
-});
+// // Initialize OpenAI Embeddings
+// const embeddings = new OpenAIEmbeddings({
+//   openAIApiKey: process.env.OPENAI_API_KEY,
+// });
 
-// Initialize Astra DB Vector Store
-const astraConfig = {
-  token: process.env.ASTRA_DB_APPLICATION_TOKEN,
-  endpoint: process.env.ASTRA_DB_ENDPOINT,
-  collection: process.env.ASTRA_DB_COLLECTION || 'langchain_test',
-  collectionOptions: {
-    vector: {
-      dimension: 1536,
-      metric: 'cosine',
-    },
-  },
-};
+// // Initialize Astra DB Vector Store
+// const astraConfig = {
+//   token: process.env.ASTRA_DB_APPLICATION_TOKEN,
+//   endpoint: process.env.ASTRA_DB_ENDPOINT,
+//   collection: process.env.ASTRA_DB_COLLECTION || 'langchain_test',
+//   collectionOptions: {
+//     vector: {
+//       dimension: 1536,
+//       metric: 'cosine',
+//     },
+//   },
+// };
 
-// API to get info from the LLM
-app.post('/api/ask', async (req, res) => {
-  const { topic, subtopic } = req.body;
+// // API to get info from the LLM
+// app.post('/api/ask', async (req, res) => {
+//   const { topic, subtopic } = req.body;
 
-  try {
-    // Initialize vector store for each request
-    const vectorStore = await AstraDBVectorStore.fromExistingIndex(
-      embeddings,
-      astraConfig
-    );
+//   try {
+//     // Initialize vector store for each request
+//     const vectorStore = await AstraDBVectorStore.fromExistingIndex(
+//       embeddings,
+//       astraConfig
+//     );
 
-    // Create a retrieval chain
-    const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
+//     // Create a retrieval chain
+//     const chain = RetrievalQAChain.fromLLM(groq, vectorStore.asRetriever());
 
-    // Query the LLM
-    const response = await chain.call({
-      query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
-      Include code examples where necessary in c only. Return the response in the following format:
+//     // Query the LLM
+//     const response = await chain.call({
+//       query: `Provide a clear explanation about "${subtopic}" in the context of "${topic}". 
+//       Include code examples where necessary in c only. Return the response in the following format:
       
-      <text>
-      [Your Explanation]
-      </text>
+//       <text>
+//       [Your Explanation]
+//       </text>
       
-      <code>
-      [Code Snippets]
-      </code>
+//       <code>
+//       [Code Snippets]
+//       </code>
       
-      Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
-    });
+//       Ensure that the code is well-formatted and inside <code>...</code> tags for easy separation.`
+//     });
     
 
-    res.json({ response: response.text });
-  } catch (error) {
-    console.error('Error querying LLM:', error);
-    res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
-  }
-});
+//     res.json({ response: response.text });
+//   } catch (error) {
+//     console.error('Error querying LLM:', error);
+//     res.status(500).json({ error: 'Failed to query LLM: ' + error.message });
+//   }
+// });
 const topics = [
   {
     id: 1,

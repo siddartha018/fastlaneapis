@@ -1,5 +1,7 @@
 import fitz  # PyMuPDF
 
+import utils.transport
+import utils.session
 def split_pdf(pdf_path, output_folder, chapters):
     """Splits a PDF into multiple chapter PDFs."""
     doc = fitz.open(pdf_path)
